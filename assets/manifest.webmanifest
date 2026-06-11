@@ -5,7 +5,7 @@
   "start_url": "/teleprompter-web/",
   "scope": "/teleprompter-web/",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#eef8ff",
   "theme_color": "#eef8ff",
   "icons": [

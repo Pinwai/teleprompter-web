@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>專業網頁版提詞器 | Teleprompter</title>
+    <!-- 引入 Tailwind CSS 以實現現代化 UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Phosphor Icons 圖標庫 -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <style>
+        /* 針對手機瀏覽器網址列優化的全螢幕高度設定 */
+        body, html {
+            margin: 0;
+            height: 100vh;
+            background-color: #000000;
+            color: #f8fafc;
+            overflow: hidden; /* 鎖定全局捲動 */
+        }
+        @supports (height: 100dvh) {
+            body, html {
+                height: 100dvh;
+            }
+        }
+        
+        /* 上下邊緣羽化漸層，讓眼睛專注在中間 */
+        #prompter-area {
+            mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%);
+            -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%);
+        }
+
+        /* 滾動文字外部容器 (負責上下捲動與排版) */
+        #text-container {
+            position: absolute;
+            width: 100%;
+            left: 0;
+            top: 0;
+            will-change: transform;
+            display: flex;
+            justify-content: center;
+            /* 將留白做在容器上，確保有足夠的進場與出場空間 */
+            padding-top: 60vh;
+            padding-bottom: 100vh;
+        }
+
+        /* 自訂捲動條樣式 (側邊欄) */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 10px;
+        }
+        
+        /* 段落文字框的過渡效果 */
+        .segment-textarea {
+            transition: border-color 0.2s;
+        }
+        .segment-textarea:focus {
+            border-color: #3b82f6; /* focus:border-blue-500 */
+        }
+    </style>
+</head>
+<body class="flex w-full font-sans antialiased relative">
+
+    <!-- 設定視窗背景遮罩 -->
+    <div id="settings-overlay" class="fixed inset-0 bg-black/80 z-40 hidden transition-opacity duration-300 opacity-0 backdrop-blur-sm"></div>
+
+    <!-- 設定懸浮滿版視窗 -->
+    <div id="settings-modal" class="fixed inset-0 md:inset-10 lg:inset-20 z-50 bg-slate-900 md:rounded-2xl flex flex-col shadow-[0_0_50px_rgba(0,0,0,0.8)] border border-slate-700 transition-all duration-300 opacity-0 scale-95 pointer-events-none">
+        
+        <!-- 標題列 -->
+        <div class="p-5 border-b border-slate-700 flex justify-between items-center bg-slate-800 md:rounded-t-2xl">
+            <h1 class="text-xl font-bold flex items-center gap-3">
+                <i class="ph ph-gear text-3xl text-blue-400"></i>
+                提詞器設定
+            </h1>
+            <button id="close-settings-btn" class="text-slate-400 hover:text-white p-2 bg-slate-700/50 hover:bg-slate-700 rounded-lg transition-colors">
+                <i class="ph ph-x text-2xl"></i>
+            </button>
+        </div>
+
+        <!-- 控制選項區 (置中排版) -->
+        <div class="p-6 md:p-10 flex-1 overflow-y-auto custom-scrollbar pb-20">
+            <div class="max-w-4xl mx-auto space-y-8">
+                
+                <!-- ⭐ 講稿段落管理區 -->
+                <div class="space-y-3">
+                    <label class="text-base text-slate-300 font-medium flex justify-between items-center pb-2 border-b border-slate-700">
+                        <span class="flex items-center gap-2"><i class="ph ph-text-align-left text-xl"></i> 講稿段落管理</span>
+                        <div class="flex gap-2 flex-wrap justify-end">
+                            <button id="restore-default-btn" class="text-xs px-3 py-1.5 bg-slate-700 text-slate-300 rounded hover:bg-slate-600 transition-colors" title="恢復預設設定與講稿">恢復預設</button>
+                            <button id="clear-text-btn" class="text-xs px-3 py-1.5 bg-red-900/30 text-red-400 rounded hover:bg-red-900/50 transition-colors" title="清空所有講稿">全部清空</button>
+                            <button id="auto-split-btn" class="text-xs px-3 py-1.5 bg-slate-700 text-slate-300 rounded hover:bg-slate-600 transition-colors" title="根據空白行自動拆分成多段">自動分段</button>
+                            <button id="add-segment-btn" class="text-xs px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-500 transition-colors shadow-lg shadow-blue-500/20">+ 新增段落</button>
+                        </div>
+                    </label>
+                    
+                    <!-- 動態渲染段落的容器 -->
+                    <div id="segments-container" class="space-y-4 max-h-[40vh] overflow-y-auto custom-scrollbar p-1">
+                        <!-- JavaScript 會在此插入 textarea -->
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 pt-4">
+                    <!-- 速度控制 -->
+                    <div class="space-y-3">
+                        <label class="text-base text-slate-300 font-medium flex justify-between">
+                            <span>捲動速度</span>
+                            <span id="speed-val" class="text-blue-400 font-bold">1</span>
+                        </label>
+                        <input type="range" id="speed-slider" min="0.5" max="10" step="0.1" value="1" class="w-full accent-blue-500 cursor-pointer h-2 bg-slate-700 rounded-lg appearance-none">
+                    </div>
+
+                    <!-- 字體大小控制 -->
+                    <div class="space-y-3">
+                        <label class="text-base text-slate-300 font-medium flex justify-between">
+                            <span>字體大小</span>
+                            <span id="font-val" class="text-blue-400 font-bold">90px</span>
+                        </label>
+                        <input type="range" id="font-slider" min="30" max="150" step="2" value="90" class="w-full accent-blue-500 cursor-pointer h-2 bg-slate-700 rounded-lg appearance-none">
+                    </div>
+
+                    <!-- 畫面寬度控制 -->
+                    <div class="space-y-3 md:col-span-2">
+                        <label class="text-base text-slate-300 font-medium flex justify-between">
+                            <span>文字區寬度</span>
+                            <span id="width-val" class="text-blue-400 font-bold">90%</span>
+                        </label>
+                        <input type="range" id="width-slider" min="40" max="100" step="5" value="90" class="w-full accent-blue-500 cursor-pointer h-2 bg-slate-700 rounded-lg appearance-none">
+                    </div>
+                </div>
+
+                <!-- 硬體鏡射控制 -->
+                <div class="space-y-3 pt-6 border-t border-slate-700">
+                    <label class="text-base text-slate-300 font-medium">硬體鏡射翻轉 (完美對應反射玻璃)</label>
+                    <div class="grid grid-cols-2 gap-4">
+                        <button id="btn-mirror-x" class="p-4 bg-slate-800 border-2 border-slate-600 rounded-xl text-slate-300 hover:bg-slate-700 flex flex-col items-center gap-2 transition-colors">
+                            <i class="ph ph-arrows-left-right text-3xl"></i>
+                            <span class="text-sm font-medium">左右鏡射</span>
+                        </button>
+                        <button id="btn-mirror-y" class="p-4 bg-slate-800 border-2 border-slate-600 rounded-xl text-slate-300 hover:bg-slate-700 flex flex-col items-center gap-2 transition-colors">
+                            <i class="ph ph-arrows-down-up text-3xl"></i>
+                            <span class="text-sm font-medium">上下翻轉</span>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="text-sm text-slate-400 text-center bg-slate-800/50 p-4 rounded-xl">
+                    💡 提示：設定完成後，點擊右上角「X」或背景可關閉此視窗。
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主畫面區 -->
+    <main class="flex-1 relative flex flex-col bg-black h-full w-full overflow-hidden">
+        
+        <!-- 頂部浮動控制列 (不參與翻轉，永遠保持在最上層可見位置) -->
+        <div class="absolute top-4 left-4 right-4 z-40 flex justify-between items-center pointer-events-none">
+            <!-- 展開設定按鈕 -->
+            <button id="toggle-settings-btn" class="pointer-events-auto bg-slate-800/80 hover:bg-slate-700 text-white p-3 rounded-full backdrop-blur transition-colors shadow-lg border border-slate-700" title="開啟設定">
+                <i class="ph ph-gear text-xl"></i>
+            </button>
+
+            <!-- 播放控制按鈕組 (新增段落切換功能) -->
+            <div class="pointer-events-auto flex gap-1 md:gap-3 bg-slate-800/80 p-1.5 md:p-2 rounded-full backdrop-blur shadow-lg border border-slate-700 items-center">
+                <!-- 回到第一段 (全部重置) -->
+                <button id="reset-all-btn" class="p-2 md:p-3 rounded-full hover:bg-slate-600 text-slate-300 transition-colors" title="回到第一段開頭">
+                    <i class="ph ph-rewind text-lg md:text-xl"></i>
+                </button>
+                <!-- 上一段 -->
+                <button id="prev-seg-btn" class="p-2 md:p-3 rounded-full hover:bg-slate-600 text-slate-300 transition-colors" title="上一段">
+                    <i class="ph ph-skip-back text-lg md:text-xl"></i>
+                </button>
+                <!-- 重頭播放本段 -->
+                <button id="reset-btn" class="p-2 md:p-3 rounded-full hover:bg-slate-600 text-slate-300 transition-colors" title="回到本段開頭">
+                    <i class="ph ph-arrow-counter-clockwise text-lg md:text-xl"></i>
+                </button>
+                <!-- 播放/暫停 -->
+                <button id="play-btn" class="p-2 md:p-3 rounded-full bg-blue-600 hover:bg-blue-500 text-white transition-colors shadow-[0_0_15px_rgba(37,99,235,0.5)] mx-1" title="播放 / 暫停">
+                    <i id="play-icon" class="ph ph-play text-lg md:text-xl"></i>
+                </button>
+                <!-- 下一段 -->
+                <button id="next-seg-btn" class="p-2 md:p-3 rounded-full hover:bg-slate-600 text-slate-300 transition-colors" title="下一段">
+                    <i class="ph ph-skip-forward text-lg md:text-xl"></i>
+                </button>
+                
+                <!-- 段落指示器 -->
+                <div class="px-2 md:px-4 text-xs md:text-sm font-bold text-blue-400 border-l border-slate-600 tracking-wider">
+                    <span id="segment-indicator">1 / 1</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ⭐️ 核心空間翻轉層 -->
+        <div id="mirror-wrapper" class="absolute inset-0 w-full h-full transition-transform duration-300 transform origin-center">
+            
+            <!-- 視線輔助線 (Focus Line) -->
+            <div class="absolute top-[35%] left-0 w-full h-[2px] bg-red-500/60 z-20 pointer-events-none flex items-center justify-between px-2 shadow-[0_0_8px_rgba(239,68,68,0.5)]">
+                <i class="ph ph-caret-right text-red-500 text-sm"></i>
+                <i class="ph ph-caret-left text-red-500 text-sm"></i>
+            </div>
+
+            <!-- 提詞器捲動區 -->
+            <div id="prompter-area" class="absolute inset-0 overflow-hidden cursor-pointer" title="點擊切換 播放/暫停">
+                <div id="text-container">
+                    <div id="prompter-text" class="text-center font-bold leading-normal whitespace-pre-wrap" style="width: 90%; font-size: 90px;">這裡將顯示您的講稿...</div>
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+
+    <script>
+        // --- DOM 元素選取 ---
+        const settingsModal = document.getElementById('settings-modal');
+        const settingsOverlay = document.getElementById('settings-overlay');
+        const toggleSettingsBtn = document.getElementById('toggle-settings-btn');
+        const closeSettingsBtn = document.getElementById('close-settings-btn');
+        
+        const segmentsContainer = document.getElementById('segments-container');
+        const addSegmentBtn = document.getElementById('add-segment-btn');
+        const autoSplitBtn = document.getElementById('auto-split-btn');
+        const clearTextBtn = document.getElementById('clear-text-btn'); // 已修復此遺漏變數
+        const prompterText = document.getElementById('prompter-text');
+        const textContainer = document.getElementById('text-container');
+        const prompterArea = document.getElementById('prompter-area');
+        const mirrorWrapper = document.getElementById('mirror-wrapper');
+        
+        const speedSlider = document.getElementById('speed-slider');
+        const speedVal = document.getElementById('speed-val');
+        const fontSlider = document.getElementById('font-slider');
+        const fontVal = document.getElementById('font-val');
+        const widthSlider = document.getElementById('width-slider');
+        const widthVal = document.getElementById('width-val');
+        
+        const btnMirrorX = document.getElementById('btn-mirror-x');
+        const btnMirrorY = document.getElementById('btn-mirror-y');
+        
+        const playBtn = document.getElementById('play-btn');
+        const playIcon = document.getElementById('play-icon');
+        const resetAllBtn = document.getElementById('reset-all-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const prevSegBtn = document.getElementById('prev-seg-btn');
+        const nextSegBtn = document.getElementById('next-seg-btn');
+        const segmentIndicator = document.getElementById('segment-indicator');
+        const restoreDefaultBtn = document.getElementById('restore-default-btn');
+
+        // --- 狀態變數 ---
+        let isPlaying = false;
+        let animationId = null;
+        let currentY = 0; 
+        let speed = parseFloat(speedSlider.value);
+        let settingsOpen = false;
+        let isMirrorX = false;
+        let isMirrorY = false;
+
+        // 講稿段落資料陣列
+        let segments = [
+            "【第一段：開場】\n\n歡迎使用升級版專業提詞器！\n\n這次我們加入了「多段落管理」功能。\n您可以把落落長的講稿，\n拆分成多個輕鬆好讀的小段落。",
+            "【第二段：自動暫停】\n\n提詞器會在「每一段文字結束時」自動暫停。\n\n並且幫您把下一段講稿準備好。\n等您喝口水、準備好後，\n再按下空白鍵，就能繼續無縫錄影囉！",
+            "【第三段：小技巧】\n\n如果您已經有一份寫好的講稿，\n可以直接貼在第一個框框內，\n然後點擊上方的「自動分段」按鈕，\n系統就會幫您依照空白行自動拆成多段喔！"
+        ];
+        let currentSegIndex = 0;
+
+        // --- 初始化 ---
+        function init() {
+            // 手機預設字體調小
+            if (window.innerWidth < 600) {
+                fontSlider.value = 60;
+                prompterText.style.fontSize = '60px';
+                fontVal.textContent = '60px';
+            }
+            
+            // 渲染段落並載入第一段
+            renderSegments();
+            loadSegment(0);
+
+            // 桌面版預設打開設定列
+            if (window.innerWidth >= 1024) {
+                toggleSettings();
+            }
+        }
+
+        // 清空所有講稿
+        if (clearTextBtn) {
+            clearTextBtn.addEventListener('click', () => {
+                if(confirm('確定要清空所有講稿內容嗎？')) {
+                    segments = [""];
+                    renderSegments();
+                    loadSegment(0);
+                }
+            });
+        }
+
+        // 恢復預設設定
+        if (restoreDefaultBtn) {
+            restoreDefaultBtn.addEventListener('click', () => {
+                if(confirm('確定要恢復預設值嗎？所有講稿與設定都會被重置。')) {
+                    segments = [
+                        "【第一段：開場】\n\n歡迎使用升級版專業提詞器！\n\n這次我們加入了「多段落管理」功能。\n您可以把落落長的講稿，\n拆分成多個輕鬆好讀的小段落。",
+                        "【第二段：自動暫停】\n\n提詞器會在「每一段文字結束時」自動暫停。\n\n並且幫您把下一段講稿準備好。\n等您喝口水、準備好後，\n再按下空白鍵，就能繼續無縫錄影囉！",
+                        "【第三段：小技巧】\n\n如果您已經有一份寫好的講稿，\n可以直接貼在第一個框框內，\n然後點擊上方的「自動分段」按鈕，\n系統就會幫您依照空白行自動拆成多段喔！"
+                    ];
+                    
+                    speedSlider.value = 1;
+                    speed = 1;
+                    speedVal.textContent = "1.0";
+                    
+                    const defaultFontSize = window.innerWidth < 600 ? 60 : 90;
+                    fontSlider.value = defaultFontSize;
+                    prompterText.style.fontSize = `${defaultFontSize}px`;
+                    fontVal.textContent = `${defaultFontSize}px`;
+
+                    widthSlider.value = 90;
+                    prompterText.style.width = '90%';
+                    widthVal.textContent = '90%';
+
+                    isMirrorX = false;
+                    isMirrorY = false;
+                    updateMirrorUI(btnMirrorX, false);
+                    updateMirrorUI(btnMirrorY, false);
+                    applyTransforms();
+
+                    renderSegments();
+                    loadSegment(0);
+                }
+            });
+        }
+
+        // --- ⭐ 多段落渲染與更新邏輯 ---
+        function renderSegments() {
+            segmentsContainer.innerHTML = '';
+            
+            segments.forEach((text, i) => {
+                const div = document.createElement('div');
+                div.className = 'bg-slate-800/80 border border-slate-600 rounded-xl p-3 relative group';
+                div.innerHTML = `
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-xs font-bold text-slate-300 bg-slate-700 px-3 py-1 rounded-full">段落 ${i + 1}</span>
+                        <button class="delete-seg-btn text-slate-500 hover:text-red-400 p-1 transition-colors" data-index="${i}" ${segments.length === 1 ? 'disabled style="opacity:0.2"' : ''} title="刪除此段落">
+                            <i class="ph ph-trash text-lg"></i>
+                        </button>
+                    </div>
+                    <textarea class="segment-textarea w-full bg-transparent text-slate-100 text-base focus:outline-none resize-y placeholder-slate-500 border border-transparent rounded p-1" rows="4" data-index="${i}" placeholder="請輸入段落內容...">${text}</textarea>
+                `;
+                segmentsContainer.appendChild(div);
+            });
+
+            // 綁定輸入更新事件
+            document.querySelectorAll('.segment-textarea').forEach(ta => {
+                ta.addEventListener('input', (e) => {
+                    const idx = parseInt(e.target.getAttribute('data-index'));
+                    segments[idx] = e.target.value;
+                    // 如果正在編輯當前播放的段落，即時更新畫面
+                    if (idx === currentSegIndex) {
+                        prompterText.textContent = segments[idx];
+                    }
+                });
+            });
+
+            // 綁定刪除事件
+            document.querySelectorAll('.delete-seg-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    if(segments.length <= 1) return;
+                    const idx = parseInt(e.currentTarget.getAttribute('data-index'));
+                    segments.splice(idx, 1);
+                    
+                    if (currentSegIndex >= segments.length) {
+                        currentSegIndex = segments.length - 1;
+                    }
+                    renderSegments();
+                    loadSegment(currentSegIndex);
+                });
+            });
+        }
+
+        // 載入指定段落
+        function loadSegment(index) {
+            currentSegIndex = index;
+            prompterText.textContent = segments[index] || "";
+            segmentIndicator.textContent = `${index + 1} / ${segments.length}`;
+            resetPrompter(); // 載入後自動回到開頭並暫停
+        }
+
+        // 新增段落
+        addSegmentBtn.addEventListener('click', () => {
+            segments.push(""); // 加入空段落
+            renderSegments();
+            segmentsContainer.scrollTop = segmentsContainer.scrollHeight;
+        });
+
+        // 自動分段 (將所有文字合併後，依據 \n\n 切割)
+        autoSplitBtn.addEventListener('click', () => {
+            const fullText = segments.join('\n\n');
+            const newSegments = fullText.split(/\n\s*\n/).filter(s => s.trim().length > 0);
+            if (newSegments.length > 0) {
+                segments = newSegments;
+                currentSegIndex = 0;
+                renderSegments();
+                loadSegment(0);
+            }
+        });
+
+        // 段落切換控制
+        prevSegBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (currentSegIndex > 0) loadSegment(currentSegIndex - 1);
+            else resetPrompter();
+        });
+
+        nextSegBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (currentSegIndex < segments.length - 1) loadSegment(currentSegIndex + 1);
+        });
+
+        // --- 設定面板收合邏輯 ---
+        function toggleSettings() {
+            settingsOpen = !settingsOpen;
+            if (settingsOpen) {
+                settingsOverlay.classList.remove('hidden');
+                void settingsOverlay.offsetWidth;
+                settingsOverlay.classList.remove('opacity-0');
+
+                settingsModal.classList.remove('pointer-events-none', 'opacity-0', 'scale-95');
+                settingsModal.classList.add('opacity-100', 'scale-100');
+            } else {
+                settingsOverlay.classList.add('opacity-0');
+                settingsModal.classList.remove('opacity-100', 'scale-100');
+                settingsModal.classList.add('opacity-0', 'scale-95', 'pointer-events-none');
+                setTimeout(() => { if (!settingsOpen) settingsOverlay.classList.add('hidden'); }, 300);
+            }
+        }
+
+        toggleSettingsBtn.addEventListener('click', toggleSettings);
+        closeSettingsBtn.addEventListener('click', toggleSettings);
+        settingsOverlay.addEventListener('click', toggleSettings); 
+
+        // --- 數值監聽 ---
+        speedSlider.addEventListener('input', (e) => {
+            speed = parseFloat(e.target.value);
+            speedVal.textContent = speed.toFixed(1);
+        });
+
+        fontSlider.addEventListener('input', (e) => {
+            prompterText.style.fontSize = `${e.target.value}px`;
+            fontVal.textContent = `${e.target.value}px`;
+        });
+
+        widthSlider.addEventListener('input', (e) => {
+            prompterText.style.width = `${e.target.value}%`;
+            widthVal.textContent = `${e.target.value}%`;
+        });
+
+        // --- 空間翻轉邏輯 ---
+        function updateMirrorUI(btn, isActive) {
+            if (isActive) {
+                btn.classList.replace('bg-slate-800', 'bg-blue-600');
+                btn.classList.replace('border-slate-600', 'border-blue-500');
+                btn.classList.replace('text-slate-300', 'text-white');
+            } else {
+                btn.classList.replace('bg-blue-600', 'bg-slate-800');
+                btn.classList.replace('border-blue-500', 'border-slate-600');
+                btn.classList.replace('text-white', 'text-slate-300');
+            }
+        }
+
+        function applyTransforms() {
+            let transformStr = '';
+            if (isMirrorX) transformStr += 'scaleX(-1) ';
+            if (isMirrorY) transformStr += 'scaleY(-1) ';
+            mirrorWrapper.style.transform = transformStr.trim();
+        }
+
+        btnMirrorX.addEventListener('click', () => {
+            isMirrorX = !isMirrorX;
+            updateMirrorUI(btnMirrorX, isMirrorX);
+            applyTransforms();
+        });
+
+        btnMirrorY.addEventListener('click', () => {
+            isMirrorY = !isMirrorY;
+            updateMirrorUI(btnMirrorY, isMirrorY);
+            applyTransforms();
+        });
+
+        // --- 播放與動畫邏輯 ---
+        function togglePlay() {
+            isPlaying = !isPlaying;
+            updatePlayBtnUI();
+            
+            if (isPlaying) {
+                if (settingsOpen) toggleSettings();
+                lastTime = performance.now();
+                animationId = requestAnimationFrame(scrollText);
+            } else {
+                cancelAnimationFrame(animationId);
+            }
+        }
+
+        function updatePlayBtnUI() {
+            if (isPlaying) {
+                playIcon.classList.replace('ph-play', 'ph-pause');
+                playBtn.classList.replace('bg-blue-600', 'bg-red-600');
+                playBtn.classList.replace('hover:bg-blue-500', 'hover:bg-red-500');
+                playBtn.classList.replace('shadow-[0_0_15px_rgba(37,99,235,0.5)]', 'shadow-[0_0_15px_rgba(220,38,38,0.5)]');
+            } else {
+                playIcon.classList.replace('ph-pause', 'ph-play');
+                playBtn.classList.replace('bg-red-600', 'bg-blue-600');
+                playBtn.classList.replace('hover:bg-red-500', 'hover:bg-blue-500');
+                playBtn.classList.replace('shadow-[0_0_15px_rgba(220,38,38,0.5)]', 'shadow-[0_0_15px_rgba(37,99,235,0.5)]');
+            }
+        }
+
+        let lastTime = 0;
+        function scrollText(time) {
+            if (!isPlaying) return;
+            
+            const deltaTime = time - lastTime;
+            lastTime = time;
+            const movement = speed * (deltaTime / 16.67); 
+            
+            currentY -= movement;
+            textContainer.style.transform = `translateY(${currentY}px)`;
+            
+            // ⭐️ 判斷段落是否結束：當文字完全離開畫面上方時
+            // 計算方式: initial padding-top (60vh) + text height + extra buffer (15vh)
+            const vh = window.innerHeight;
+            const endY = (0.6 * vh) + prompterText.offsetHeight + (0.15 * vh);
+            
+            if (Math.abs(currentY) > endY) {
+                isPlaying = false;
+                updatePlayBtnUI();
+                
+                // 自動跳轉到下一段，並「等待」使用者按下播放 (製造喘息空間)
+                if (currentSegIndex < segments.length - 1) {
+                    loadSegment(currentSegIndex + 1);
+                } else {
+                    resetPrompter(); // 全部結束，回到最後一段開頭
+                }
+                return;
+            }
+
+            animationId = requestAnimationFrame(scrollText);
+        }
+
+        function resetPrompter() {
+            isPlaying = false;
+            updatePlayBtnUI();
+            cancelAnimationFrame(animationId);
+            currentY = 0;
+            textContainer.style.transform = `translateY(0px)`;
+        }
+
+        // --- 互動綁定 ---
+        playBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePlay(); });
+        resetBtn.addEventListener('click', (e) => { e.stopPropagation(); resetPrompter(); });
+        if(resetAllBtn) resetAllBtn.addEventListener('click', (e) => { e.stopPropagation(); loadSegment(0); resetPrompter(); });
+        prompterArea.addEventListener('click', togglePlay);
+
+        document.addEventListener('keydown', (e) => {
+            // 避免在輸入文字時觸發快捷鍵
+            if (e.code === 'Space' && !e.target.classList.contains('segment-textarea')) {
+                e.preventDefault();
+                togglePlay();
+            }
+        });
+
+        // 啟動
+        init();
+    </script>
+</body>
+</html>

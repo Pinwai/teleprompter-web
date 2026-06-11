@@ -1,0 +1,18 @@
+{
+  "name": "網頁提詞器",
+  "short_name": "提詞器",
+  "description": "淺色工具型網頁提詞器",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eef8ff",
+  "theme_color": "#eef8ff",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

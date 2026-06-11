@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#eef8ff">
+  <link rel="manifest" href="assets/manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="apple-touch-icon" href="assets/icons/icon.svg">
+  <title>網頁提詞器</title>
+  <link rel="preconnect" href="https://unpkg.com">
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+  <link rel="stylesheet" href="assets/css/styles.css?v=mobile-orientation-v11">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header" aria-label="App 頂部列">
+      <div class="brand-lockup">
+        <div class="brand-icon" aria-hidden="true">
+          <i class="ph ph-television-simple"></i>
+        </div>
+        <div class="brand-copy">
+          <p class="eyebrow">Prompt Utility</p>
+          <h1>網頁提詞器</h1>
+        </div>
+      </div>
+
+      <div class="pill-tabs" aria-label="工作區">
+        <span class="pill-tab is-active">提詞</span>
+        <button class="pill-tab pill-tab--button" id="segments-tab" type="button">段落</button>
+        <button class="pill-tab pill-tab--button" id="settings-tab" type="button">設定</button>
+      </div>
+
+      <div class="header-actions">
+        <div class="session-badge" aria-live="polite">
+          <span id="project-title-display">未命名講稿</span>
+          <span id="save-status">已保存</span>
+        </div>
+        <button class="icon-button" id="settings-toggle" type="button" aria-label="開啟設定" title="開啟設定">
+          <i class="ph ph-sliders-horizontal" aria-hidden="true"></i>
+        </button>
+        <button class="icon-button" id="fullscreen-toggle" type="button" aria-label="全螢幕" title="全螢幕">
+          <i class="ph ph-corners-out" aria-hidden="true"></i>
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace" aria-label="提詞器 App 工作區">
+      <section class="prompter-panel" aria-label="主要功能區">
+        <div class="panel-toolbar">
+          <div class="panel-title">
+            <p class="eyebrow">Live Script</p>
+            <h2>提詞畫面</h2>
+          </div>
+          <div class="status-row" aria-label="狀態提示">
+            <span class="status-chip status-chip--ready" id="playback-status">
+              <i class="ph ph-circle" aria-hidden="true"></i>
+              <span class="status-chip__text">待機</span>
+            </span>
+            <span class="status-chip" id="segment-status">
+              <i class="ph ph-stack" aria-hidden="true"></i>
+              <span class="status-chip__text">1 / 1</span>
+            </span>
+            <span class="status-chip" id="speed-status">
+              <i class="ph ph-gauge" aria-hidden="true"></i>
+              <span class="status-chip__text">70 px/s</span>
+            </span>
+            <span class="status-chip" id="save-status-chip">
+              <i class="ph ph-floppy-disk" aria-hidden="true"></i>
+              <span class="status-chip__text">已保存</span>
+            </span>
+            <span class="status-chip" id="auto-advance-status" hidden>
+              <i class="ph ph-fast-forward" aria-hidden="true"></i>
+              <span class="status-chip__text">自動下一段</span>
+            </span>
+            <span class="status-chip" id="countdown-status" hidden>
+              <i class="ph ph-timer" aria-hidden="true"></i>
+              <span class="status-chip__text">倒數</span>
+            </span>
+            <span class="status-chip" id="mirror-status" hidden>
+              <i class="ph ph-arrows-left-right" aria-hidden="true"></i>
+              <span class="status-chip__text">鏡射</span>
+            </span>
+          </div>
+        </div>
+
+        <main class="stage" id="stage" aria-label="提詞器畫面">
+          <div class="mirror-stage" id="mirror-stage">
+            <div class="focus-line" id="focus-line" aria-hidden="true">
+              <span></span>
+              <span></span>
+            </div>
+            <section class="prompter-area" id="prompter-area" tabindex="0" aria-label="講稿播放區">
+              <div class="text-container" id="text-container">
+                <article class="prompter-text" id="prompter-text"></article>
+              </div>
+            </section>
+          </div>
+          <div class="countdown" id="countdown" aria-live="assertive" hidden></div>
+        </main>
+
+        <div class="operation-dock" aria-label="主要操作按鈕">
+          <nav class="transport" aria-label="播放控制">
+            <button class="icon-button" id="restart-all" type="button" aria-label="回到第一段" title="回到第一段">
+              <i class="ph ph-rewind" aria-hidden="true"></i>
+            </button>
+            <button class="icon-button" id="previous-segment" type="button" aria-label="上一段" title="上一段">
+              <i class="ph ph-skip-back" aria-hidden="true"></i>
+            </button>
+            <button class="icon-button" id="restart-segment" type="button" aria-label="重播本段" title="重播本段">
+              <i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i>
+            </button>
+            <button class="icon-button icon-button--primary" id="play-toggle" type="button" aria-label="播放" title="播放 / 暫停">
+              <i class="ph ph-play" id="play-icon" aria-hidden="true"></i>
+            </button>
+            <button class="icon-button" id="next-segment" type="button" aria-label="下一段" title="下一段">
+              <i class="ph ph-skip-forward" aria-hidden="true"></i>
+            </button>
+            <output class="segment-counter" id="segment-counter" aria-live="polite">1 / 1</output>
+          </nav>
+        </div>
+
+        <footer class="meterbar" aria-label="播放進度">
+          <div class="meterbar__track">
+            <div class="meterbar__fill" id="progress-fill"></div>
+          </div>
+          <div class="meterbar__meta">
+            <span id="progress-label">0%</span>
+            <span id="speed-label">70 px/s</span>
+          </div>
+        </footer>
+      </section>
+
+      <aside class="settings-panel" id="settings-panel" aria-label="設定或輔助入口" aria-hidden="true" role="dialog" aria-modal="true">
+        <div class="settings-panel__header">
+          <div>
+            <p class="eyebrow">Control Room</p>
+            <h2>段落與設定</h2>
+          </div>
+          <button class="icon-button" id="settings-close" type="button" aria-label="關閉設定" title="關閉設定">
+            <i class="ph ph-x" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <div class="panel-tabs" aria-label="設定分類">
+          <button class="pill-tab pill-tab--button is-active" type="button" data-panel-target="script-section">段落</button>
+          <button class="pill-tab pill-tab--button" type="button" data-panel-target="reading-controls">閱讀</button>
+          <button class="pill-tab pill-tab--button" type="button" data-panel-target="stage-controls">舞台</button>
+        </div>
+
+        <div class="settings-panel__body">
+          <section class="settings-section" id="script-section">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">Script</p>
+                <h3>講稿段落</h3>
+              </div>
+            </div>
+
+            <label class="field">
+              <span>講稿名稱</span>
+              <input id="project-title" type="text" autocomplete="off" placeholder="輸入講稿名稱">
+            </label>
+
+            <div class="button-row button-row--wrap">
+              <button class="text-button text-button--primary" id="add-segment" type="button">
+                <i class="ph ph-plus" aria-hidden="true"></i>
+                新增段落
+              </button>
+              <button class="text-button" id="split-segments" type="button">
+                <i class="ph ph-scissors" aria-hidden="true"></i>
+                自動分段
+              </button>
+              <button class="text-button text-button--danger" id="clear-script" type="button">
+                <i class="ph ph-broom" aria-hidden="true"></i>
+                清空
+              </button>
+            </div>
+
+            <div class="segments-list" id="segments-list" aria-label="列表或內容區" aria-live="polite"></div>
+          </section>
+
+          <section class="settings-section" id="reading-controls">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">Reading</p>
+                <h3>閱讀參數</h3>
+              </div>
+            </div>
+
+            <div class="control-grid">
+              <label class="range-field">
+                <span>速度 <output id="speed-value">70 px/s</output></span>
+                <input id="speed-slider" type="range" min="20" max="220" step="5" value="70">
+              </label>
+              <label class="range-field">
+                <span>字體 <output id="font-size-value">86 px</output></span>
+                <input id="font-size-slider" type="range" min="34" max="156" step="2" value="86">
+              </label>
+              <label class="range-field">
+                <span>寬度 <output id="text-width-value">82%</output></span>
+                <input id="text-width-slider" type="range" min="44" max="96" step="2" value="82">
+              </label>
+              <label class="range-field">
+                <span>行高 <output id="line-height-value">1.35</output></span>
+                <input id="line-height-slider" type="range" min="1.05" max="1.7" step="0.05" value="1.35">
+              </label>
+              <label class="range-field">
+                <span>提示線 <output id="cue-position-value">35%</output></span>
+                <input id="cue-position-slider" type="range" min="24" max="52" step="1" value="35">
+              </label>
+              <label class="range-field">
+                <span>字距 <output id="letter-spacing-value">0 px</output></span>
+                <input id="letter-spacing-slider" type="range" min="0" max="6" step="0.5" value="0">
+              </label>
+            </div>
+          </section>
+
+          <section class="settings-section" id="stage-controls">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">Stage</p>
+                <h3>畫面模式</h3>
+              </div>
+            </div>
+
+            <div class="toggle-grid">
+              <label class="toggle-field">
+                <input id="mirror-x" type="checkbox">
+                <span><i class="ph ph-arrows-left-right" aria-hidden="true"></i> 左右鏡射</span>
+              </label>
+              <label class="toggle-field">
+                <input id="mirror-y" type="checkbox">
+                <span><i class="ph ph-arrows-down-up" aria-hidden="true"></i> 上下翻轉</span>
+              </label>
+              <label class="toggle-field">
+                <input id="focus-line-toggle" type="checkbox" checked>
+                <span><i class="ph ph-crosshair" aria-hidden="true"></i> 提示線</span>
+              </label>
+              <label class="toggle-field">
+                <input id="auto-advance" type="checkbox" checked>
+                <span><i class="ph ph-fast-forward" aria-hidden="true"></i> 自動下一段</span>
+              </label>
+              <label class="toggle-field">
+                <input id="countdown-toggle" type="checkbox">
+                <span><i class="ph ph-timer" aria-hidden="true"></i> 播放倒數</span>
+              </label>
+            </div>
+          </section>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <div class="settings-overlay" id="settings-overlay" hidden></div>
+  <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <template id="segment-template">
+    <article class="segment-item">
+      <div class="segment-item__header">
+        <button class="segment-title" type="button"></button>
+        <div class="segment-actions">
+          <button class="icon-button icon-button--small" data-action="move-up" type="button" aria-label="上移段落" title="上移段落">
+            <i class="ph ph-arrow-up" aria-hidden="true"></i>
+          </button>
+          <button class="icon-button icon-button--small" data-action="move-down" type="button" aria-label="下移段落" title="下移段落">
+            <i class="ph ph-arrow-down" aria-hidden="true"></i>
+          </button>
+          <button class="icon-button icon-button--small" data-action="duplicate" type="button" aria-label="複製段落" title="複製段落">
+            <i class="ph ph-copy" aria-hidden="true"></i>
+          </button>
+          <button class="icon-button icon-button--small icon-button--danger" data-action="delete" type="button" aria-label="刪除段落" title="刪除段落">
+            <i class="ph ph-trash" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+      <textarea class="segment-textarea" rows="5" spellcheck="false" placeholder="貼上或輸入這一段講稿"></textarea>
+      <div class="segment-item__meta">
+        <span class="char-count">0 字</span>
+        <span class="active-label">播放中</span>
+      </div>
+    </article>
+  </template>
+
+  <script src="assets/js/app.js?v=mobile-orientation-v11" defer></script>
+</body>
+</html>

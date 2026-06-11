@@ -35,6 +35,7 @@ const state = {
   animationId: null,
   endDistance: 0,
   settingsOpen: false,
+  settingsMode: "script",
   countdownActive: false
 };
 
@@ -108,6 +109,7 @@ function bindDom() {
     restartSegment: document.getElementById("restart-segment"),
     previousSegment: document.getElementById("previous-segment"),
     nextSegment: document.getElementById("next-segment"),
+    scriptEditorToggle: document.getElementById("script-editor-toggle"),
     fullscreenToggle: document.getElementById("fullscreen-toggle"),
     settingsToggle: document.getElementById("settings-toggle"),
     segmentsTab: document.getElementById("segments-tab"),
@@ -251,9 +253,10 @@ function bindEvents() {
   });
   dom.fullscreenToggle.addEventListener("click", toggleFullscreen);
 
-  dom.settingsToggle.addEventListener("click", () => openSettingsPanel("script-section"));
-  dom.segmentsTab.addEventListener("click", () => openSettingsPanel("script-section"));
-  dom.settingsTab.addEventListener("click", () => openSettingsPanel("reading-controls"));
+  dom.scriptEditorToggle.addEventListener("click", () => openSettingsPanel("script"));
+  dom.settingsToggle.addEventListener("click", () => openSettingsPanel("params"));
+  dom.segmentsTab.addEventListener("click", () => openSettingsPanel("script"));
+  dom.settingsTab.addEventListener("click", () => openSettingsPanel("params"));
   dom.settingsClose.addEventListener("click", () => toggleSettings(false));
   dom.settingsOverlay.addEventListener("click", () => toggleSettings(false));
   dom.operationDock.addEventListener("pointerdown", () => showPlaybackControls(), { passive: true });
@@ -314,9 +317,12 @@ function isDrawerMode() {
 
 function syncSettingsLayout() {
   dom.settingsPanel.classList.toggle("is-open", state.settingsOpen);
+  dom.settingsPanel.dataset.mode = state.settingsMode;
   dom.settingsPanel.setAttribute("aria-hidden", String(!state.settingsOpen));
   dom.settingsOverlay.hidden = !state.settingsOpen;
   document.body.classList.toggle("is-settings-open", state.settingsOpen);
+  document.body.classList.toggle("is-script-editor-open", state.settingsOpen && state.settingsMode === "script");
+  document.body.classList.toggle("is-params-open", state.settingsOpen && state.settingsMode === "params");
   if (state.settingsOpen) {
     clearControlsHideTimer();
     document.body.classList.remove("controls-hidden");
@@ -842,10 +848,15 @@ function toggleSettings(force) {
   syncSettingsLayout();
 }
 
-function openSettingsPanel(sectionId) {
+function openSettingsPanel(mode = "script") {
   if (state.isPlaying) {
     pause();
   }
+  const normalizedMode = mode === "params" || mode === "reading-controls" || mode === "stage-controls"
+    ? "params"
+    : "script";
+  state.settingsMode = normalizedMode;
+  const sectionId = normalizedMode === "params" ? "reading-controls" : "script-section";
   toggleSettings(true);
   setActivePanelTab(sectionId);
   requestAnimationFrame(() => scrollToPanelSection(sectionId));

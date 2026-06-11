@@ -11,7 +11,7 @@
   <title>網頁提詞器</title>
   <link rel="preconnect" href="https://unpkg.com">
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
-  <link rel="stylesheet" href="assets/css/styles.css?v=mobile-orientation-v12">
+  <link rel="stylesheet" href="assets/css/styles.css?v=mobile-orientation-v13">
 </head>
 <body>
   <div class="app-shell">
@@ -37,7 +37,10 @@
           <span id="project-title-display">未命名講稿</span>
           <span id="save-status">已保存</span>
         </div>
-        <button class="icon-button" id="settings-toggle" type="button" aria-label="開啟設定" title="開啟設定">
+        <button class="icon-button" id="script-editor-toggle" type="button" aria-label="開啟講稿編輯器" title="講稿編輯器">
+          <i class="ph ph-note-pencil" aria-hidden="true"></i>
+        </button>
+        <button class="icon-button" id="settings-toggle" type="button" aria-label="開啟其他參數" title="其他參數">
           <i class="ph ph-sliders-horizontal" aria-hidden="true"></i>
         </button>
         <button class="icon-button" id="fullscreen-toggle" type="button" aria-label="全螢幕" title="全螢幕">
@@ -144,17 +147,19 @@
                 <p class="eyebrow">Script</p>
                 <h3>講稿段落</h3>
               </div>
-              <button class="text-button text-button--danger" id="clear-script" type="button">
-                <i class="ph ph-broom" aria-hidden="true"></i>
-                清空
-              </button>
+              <div class="section-actions">
+                <button class="text-button text-button--primary" id="add-segment" type="button">
+                  <i class="ph ph-plus" aria-hidden="true"></i>
+                  新增段落
+                </button>
+                <button class="text-button text-button--danger" id="clear-script" type="button">
+                  <i class="ph ph-broom" aria-hidden="true"></i>
+                  清空
+                </button>
+              </div>
             </div>
 
             <div class="segments-list" id="segments-list" aria-label="列表或內容區" aria-live="polite"></div>
-            <button class="text-button text-button--primary" id="add-segment" type="button">
-              <i class="ph ph-plus" aria-hidden="true"></i>
-              新增段落
-            </button>
           </section>
 
           <section class="settings-section" id="reading-controls">
@@ -259,6 +264,6 @@
     </article>
   </template>
 
-  <script src="assets/js/app.js?v=mobile-orientation-v12" defer></script>
+  <script src="assets/js/app.js?v=mobile-orientation-v13" defer></script>
 </body>
 </html>

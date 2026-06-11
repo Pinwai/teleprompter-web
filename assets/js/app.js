@@ -2,6 +2,7 @@ const STORAGE_KEY = "pinwai.teleprompter.v1";
 const STATE_VERSION = 1;
 const CONTROLS_HIDE_DELAY = 1000;
 const CONTROLS_REVEAL_ZONE_RATIO = 0.62;
+const PROMPTER_DRAG_THRESHOLD = 8;
 
 const DEFAULT_SEGMENTS = [
   "【第一段：開場】\n\n今天這段影片，我想用最直接的方式，帶大家掌握這份講稿的重點。\n\n你可以把文字貼進設定面板，依照空白行自動分段，再用空白鍵控制播放與暫停。",
@@ -41,6 +42,14 @@ const state = {
 
 const dom = {};
 let controlsHideTimer = null;
+const prompterDrag = {
+  active: false,
+  pointerId: null,
+  startY: 0,
+  startPosition: 0,
+  hasMoved: false,
+  suppressClick: false
+};
 
 document.addEventListener("DOMContentLoaded", () => {
   bindDom();
@@ -231,10 +240,12 @@ function bindEvents() {
     event.stopPropagation();
     togglePlayback();
   });
-  dom.prompterArea.addEventListener("click", () => {
-    togglePlayback();
-    scheduleControlsHide();
-  });
+  dom.prompterArea.addEventListener("click", handlePrompterClick);
+  dom.prompterArea.addEventListener("pointerdown", handlePrompterPointerDown);
+  dom.prompterArea.addEventListener("pointermove", handlePrompterPointerMove);
+  dom.prompterArea.addEventListener("pointerup", handlePrompterPointerEnd);
+  dom.prompterArea.addEventListener("pointercancel", handlePrompterPointerCancel);
+  dom.prompterArea.addEventListener("wheel", handlePrompterWheel, { passive: false });
   dom.restartSegment.addEventListener("click", (event) => {
     event.stopPropagation();
     resetSegment();
@@ -309,6 +320,109 @@ function bindEvents() {
 
   syncSettingsLayout();
   showPlaybackControls();
+}
+
+function handlePrompterClick(event) {
+  if (prompterDrag.suppressClick) {
+    event.preventDefault();
+    event.stopPropagation();
+    prompterDrag.suppressClick = false;
+    return;
+  }
+
+  togglePlayback();
+  scheduleControlsHide();
+}
+
+function handlePrompterPointerDown(event) {
+  if (state.settingsOpen || state.countdownActive) return;
+  if (event.pointerType === "mouse" && event.button !== 0) return;
+
+  prompterDrag.active = true;
+  prompterDrag.pointerId = event.pointerId;
+  prompterDrag.startY = event.clientY;
+  prompterDrag.startPosition = state.position;
+  prompterDrag.hasMoved = false;
+  prompterDrag.suppressClick = false;
+  dom.prompterArea.classList.add("is-gesture-ready");
+  dom.prompterArea.setPointerCapture?.(event.pointerId);
+}
+
+function handlePrompterPointerMove(event) {
+  if (!prompterDrag.active || event.pointerId !== prompterDrag.pointerId) return;
+
+  const deltaY = event.clientY - prompterDrag.startY;
+  if (!prompterDrag.hasMoved && Math.abs(deltaY) < PROMPTER_DRAG_THRESHOLD) return;
+
+  if (!prompterDrag.hasMoved) {
+    prompterDrag.hasMoved = true;
+    prompterDrag.suppressClick = true;
+    dom.prompterArea.classList.add("is-dragging");
+    if (state.isPlaying) {
+      pause();
+    }
+  }
+
+  event.preventDefault();
+  setPromptPosition(prompterDrag.startPosition - deltaY);
+}
+
+function handlePrompterPointerEnd(event) {
+  if (!prompterDrag.active || event.pointerId !== prompterDrag.pointerId) return;
+
+  const moved = prompterDrag.hasMoved;
+  dom.prompterArea.releasePointerCapture?.(event.pointerId);
+  resetPrompterDrag({ keepSuppressClick: moved });
+
+  if (moved) {
+    event.preventDefault();
+    scheduleControlsHide();
+  }
+}
+
+function handlePrompterPointerCancel() {
+  resetPrompterDrag();
+}
+
+function handlePrompterWheel(event) {
+  if (state.settingsOpen || state.countdownActive) return;
+
+  const delta = normalizeWheelDelta(event);
+  if (Math.abs(delta) < 1) return;
+
+  event.preventDefault();
+  if (state.isPlaying) {
+    pause();
+  }
+  setPromptPosition(state.position + delta);
+  showPlaybackControls();
+}
+
+function normalizeWheelDelta(event) {
+  if (event.deltaMode === 1) {
+    return event.deltaY * Math.max(18, state.fontSize * 0.35);
+  }
+  if (event.deltaMode === 2) {
+    return event.deltaY * (dom.prompterArea.clientHeight || window.innerHeight);
+  }
+  return event.deltaY;
+}
+
+function resetPrompterDrag(options = {}) {
+  const keepSuppressClick = Boolean(options.keepSuppressClick && prompterDrag.suppressClick);
+  prompterDrag.active = false;
+  prompterDrag.pointerId = null;
+  prompterDrag.startY = 0;
+  prompterDrag.startPosition = 0;
+  prompterDrag.hasMoved = false;
+  prompterDrag.suppressClick = keepSuppressClick;
+  dom.prompterArea.classList.remove("is-gesture-ready", "is-dragging");
+
+  if (keepSuppressClick) {
+    window.setTimeout(() => {
+      prompterDrag.suppressClick = false;
+    }, 350);
+  }
 }
 
 function isDrawerMode() {
@@ -534,14 +648,14 @@ function loadSegment(index, options = {}) {
   state.playbackState = "idle";
   state.currentSegment = clamp(index, 0, state.segments.length - 1);
   state.position = 0;
-  dom.textContainer.style.transform = "translate3d(0, 0, 0)";
   dom.prompterText.textContent = state.segments[state.currentSegment] || "";
   dom.segmentCounter.textContent = `${state.currentSegment + 1} / ${state.segments.length}`;
+  recalculateEndDistance();
+  applyPromptPosition();
   updateStatusChips();
   updateTransportState();
-  updateProgress();
+  updateProgress(state.endDistance);
   renderSegments();
-  recalculateEndDistance();
   if (!options.silent) {
     scheduleSave();
   }
@@ -552,11 +666,22 @@ function resetSegment(options = {}) {
   pause();
   state.position = 0;
   state.lastFrame = performance.now();
-  dom.textContainer.style.transform = "translate3d(0, 0, 0)";
+  applyPromptPosition();
   updateProgress();
   if (wasPlaying) {
     startNow();
   }
+}
+
+function setPromptPosition(value) {
+  const endDistance = state.endDistance || recalculateEndDistance();
+  state.position = clamp(value, 0, Math.max(0, endDistance));
+  applyPromptPosition();
+  updateProgress(endDistance);
+}
+
+function applyPromptPosition() {
+  dom.textContainer.style.transform = `translate3d(0, -${state.position}px, 0)`;
 }
 
 function updateTransportState() {
@@ -615,7 +740,7 @@ function step(now) {
   const delta = Math.min(now - state.lastFrame, 80);
   state.lastFrame = now;
   state.position += state.speed * (delta / 1000);
-  dom.textContainer.style.transform = `translate3d(0, -${state.position}px, 0)`;
+  applyPromptPosition();
 
   const end = state.endDistance || getEndDistance();
   updateProgress(end);
@@ -649,7 +774,7 @@ function preserveProgressOnResize() {
   const ratio = state.endDistance > 0 ? state.position / state.endDistance : 0;
   state.endDistance = safeEndDistance;
   state.position = ratio ? clamp(ratio * safeEndDistance, 0, safeEndDistance) : state.position;
-  dom.textContainer.style.transform = `translate3d(0, -${state.position}px, 0)`;
+  applyPromptPosition();
   updateProgress(state.endDistance);
   updateStatusChips();
 
@@ -670,7 +795,7 @@ function finishSegment() {
     loadSegment(state.currentSegment + 1);
     showToast("已準備下一段");
   } else {
-    state.position = getEndDistance();
+    setPromptPosition(getEndDistance());
     updateProgress();
   }
 }
@@ -729,7 +854,7 @@ function handleSegmentInput(event) {
   if (index === state.currentSegment) {
     dom.prompterText.textContent = textarea.value;
     recalculateEndDistance();
-    updateProgress();
+    setPromptPosition(state.position);
   }
   scheduleSave();
 }

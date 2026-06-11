@@ -268,14 +268,14 @@ function bindEvents() {
     });
   });
 
-  dom.projectTitle.addEventListener("input", (event) => {
+  dom.projectTitle?.addEventListener("input", (event) => {
     state.title = event.target.value.trim() || defaultState.title;
     renderChrome();
     scheduleSave();
   });
 
   dom.addSegment.addEventListener("click", addSegment);
-  dom.splitSegments.addEventListener("click", autoSplitSegments);
+  dom.splitSegments?.addEventListener("click", autoSplitSegments);
   dom.clearScript.addEventListener("click", clearScript);
   dom.restoreDefaults?.addEventListener("click", restoreDefaults);
   dom.importScript?.addEventListener("click", () => dom.fileInput?.click());
@@ -412,7 +412,9 @@ function renderAll() {
 
 function renderChrome() {
   const title = state.title || defaultState.title;
-  dom.projectTitle.value = title === defaultState.title ? "" : title;
+  if (dom.projectTitle) {
+    dom.projectTitle.value = title === defaultState.title ? "" : title;
+  }
   dom.projectTitleDisplay.textContent = title;
 }
 

@@ -11,7 +11,7 @@
   <title>網頁提詞器</title>
   <link rel="preconnect" href="https://unpkg.com">
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
-  <link rel="stylesheet" href="assets/css/styles.css?v=mobile-orientation-v11">
+  <link rel="stylesheet" href="assets/css/styles.css?v=mobile-orientation-v12">
 </head>
 <body>
   <div class="app-shell">
@@ -133,21 +133,9 @@
       </section>
 
       <aside class="settings-panel" id="settings-panel" aria-label="設定或輔助入口" aria-hidden="true" role="dialog" aria-modal="true">
-        <div class="settings-panel__header">
-          <div>
-            <p class="eyebrow">Control Room</p>
-            <h2>段落與設定</h2>
-          </div>
-          <button class="icon-button" id="settings-close" type="button" aria-label="關閉設定" title="關閉設定">
-            <i class="ph ph-x" aria-hidden="true"></i>
-          </button>
-        </div>
-
-        <div class="panel-tabs" aria-label="設定分類">
-          <button class="pill-tab pill-tab--button is-active" type="button" data-panel-target="script-section">段落</button>
-          <button class="pill-tab pill-tab--button" type="button" data-panel-target="reading-controls">閱讀</button>
-          <button class="pill-tab pill-tab--button" type="button" data-panel-target="stage-controls">舞台</button>
-        </div>
+        <button class="icon-button settings-close-floating" id="settings-close" type="button" aria-label="關閉設定" title="關閉設定">
+          <i class="ph ph-x" aria-hidden="true"></i>
+        </button>
 
         <div class="settings-panel__body">
           <section class="settings-section" id="script-section">
@@ -156,22 +144,6 @@
                 <p class="eyebrow">Script</p>
                 <h3>講稿段落</h3>
               </div>
-            </div>
-
-            <label class="field">
-              <span>講稿名稱</span>
-              <input id="project-title" type="text" autocomplete="off" placeholder="輸入講稿名稱">
-            </label>
-
-            <div class="button-row button-row--wrap">
-              <button class="text-button text-button--primary" id="add-segment" type="button">
-                <i class="ph ph-plus" aria-hidden="true"></i>
-                新增段落
-              </button>
-              <button class="text-button" id="split-segments" type="button">
-                <i class="ph ph-scissors" aria-hidden="true"></i>
-                自動分段
-              </button>
               <button class="text-button text-button--danger" id="clear-script" type="button">
                 <i class="ph ph-broom" aria-hidden="true"></i>
                 清空
@@ -179,6 +151,10 @@
             </div>
 
             <div class="segments-list" id="segments-list" aria-label="列表或內容區" aria-live="polite"></div>
+            <button class="text-button text-button--primary" id="add-segment" type="button">
+              <i class="ph ph-plus" aria-hidden="true"></i>
+              新增段落
+            </button>
           </section>
 
           <section class="settings-section" id="reading-controls">
@@ -283,6 +259,6 @@
     </article>
   </template>
 
-  <script src="assets/js/app.js?v=mobile-orientation-v11" defer></script>
+  <script src="assets/js/app.js?v=mobile-orientation-v12" defer></script>
 </body>
 </html>

@@ -1,10 +1,10 @@
-const CACHE_NAME = 'teleprompter-v14';
+const CACHE_NAME = 'teleprompter-v15';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './assets/css/styles.css?v=mobile-orientation-v11',
   './assets/js/app.js?v=mobile-orientation-v11',
-  './assets/manifest.webmanifest',
+  './assets/manifest.webmanifest?v=pages-start-url-v1',
   './assets/icons/icon.svg'
 ];
 
